@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VisualSVN Manager</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --sidebar-w: 220px;
+    --accent: #1D9E75;
+    --accent-light: #E1F5EE;
+    --accent-text: #085041;
+    --danger: #D85A30;
+    --danger-light: #FAECE7;
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --border: rgba(0,0,0,0.09);
+    --text: #1a1a1a;
+    --muted: #6b6b68;
+    --console-bg: #141414;
+  }
+  body { font-family: 'Courier New', monospace; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; font-size: 14px; }
+
+  aside { width: var(--sidebar-w); background: #1a1a1a; color: #e0e0da; display: flex; flex-direction: column; flex-shrink: 0; position: sticky; top: 0; height: 100vh; }
+  .logo { padding: 20px 18px 16px; border-bottom: 1px solid rgba(255,255,255,0.07); display: flex; align-items: center; gap: 10px; }
+  .logo-icon { width: 28px; height: 28px; background: var(--accent); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: white; font-family: sans-serif; flex-shrink: 0; }
+  .logo-text { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; font-family: sans-serif; line-height: 1.3; }
+  .logo-sub { font-size: 10px; color: #666; font-family: sans-serif; }
+  nav { padding: 12px 0; flex: 1; }
+  .nav-section { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: #555; padding: 12px 18px 6px; font-family: sans-serif; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 18px; cursor: pointer; font-size: 13px; color: #aaa; transition: all 0.15s; font-family: sans-serif; border-left: 2px solid transparent; }
+  .nav-item:hover { color: #e0e0da; background: rgba(255,255,255,0.04); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(29,158,117,0.08); }
+  .nav-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; background: #444; margin: 0 2px; display: inline-block; transition: background 0.3s; }
+  .status-dot.online { background: var(--accent); }
+  .status-dot.error { background: var(--danger); }
+
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; font-family: sans-serif; }
+  .topbar h1 { font-size: 16px; font-weight: 500; }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .server-badge { font-size: 11px; background: var(--accent-light); color: var(--accent-text); padding: 3px 10px; border-radius: 4px; font-family: 'Courier New', monospace; }
+  .api-status { font-size: 11px; font-family: sans-serif; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+
+  .content { padding: 24px 28px; flex: 1; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .panel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
+  .card-title { font-size: 13px; font-weight: 600; margin-bottom: 16px; font-family: sans-serif; display: flex; align-items: center; gap: 8px; }
+  .badge { font-size: 10px; padding: 2px 8px; border-radius: 3px; font-weight: 500; }
+  .badge-create { background: var(--accent-light); color: var(--accent-text); }
+  .badge-delete { background: var(--danger-light); color: var(--danger); }
+  .badge-manage { background: #E6F1FB; color: #0C447C; }
+
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em; font-family: sans-serif; }
+  .field input, .field select { width: 100%; padding: 7px 10px; border: 1px solid var(--border); border-radius: 5px; font-size: 13px; background: var(--bg); color: var(--text); font-family: 'Courier New', monospace; transition: border-color 0.15s; }
+  .field input:focus, .field select:focus { outline: none; border-color: var(--accent); }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .checkbox-group { display: flex; gap: 12px; flex-wrap: wrap; }
+  .checkbox-group label { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; font-family: sans-serif; }
+
+  .btn { padding: 7px 16px; border-radius: 5px; font-size: 12px; cursor: pointer; border: none; font-weight: 600; font-family: sans-serif; transition: all 0.15s; letter-spacing: 0.02em; display: inline-flex; align-items: center; gap: 6px; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover:not(:disabled) { background: #0F6E56; }
+  .btn-danger { background: var(--danger); color: white; }
+  .btn-danger:hover:not(:disabled) { background: #993C1D; }
+  .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover:not(:disabled) { background: var(--bg); }
+
+  /* Auth toggle */
+  .auth-toggle { display: flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; width: fit-content; }
+  .auth-btn { padding: 5px 14px; font-size: 12px; font-family: sans-serif; cursor: pointer; border: none; background: var(--bg); color: var(--muted); transition: all 0.15s; }
+  .auth-btn.active { background: var(--accent); color: white; }
+  .auth-btn:not(.active):hover { background: var(--accent-light); color: var(--accent-text); }
+  .spinner { width: 12px; height: 12px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite; display: none; }
+  .spinning .spinner { display: inline-block; }
+  .spinning .btn-label { display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Console */
+  .console-wrap { background: var(--console-bg); border-radius: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,0.06); }
+  .console-header { background: #1e1e1e; padding: 8px 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .console-title { font-size: 11px; color: #666; font-family: sans-serif; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot-r { background: #FF5F57; } .dot-y { background: #FFBD2E; } .dot-g { background: #28CA42; }
+  .console-actions { display: flex; gap: 8px; }
+  .console-btn { font-size: 11px; padding: 3px 10px; border-radius: 3px; cursor: pointer; border: 1px solid rgba(255,255,255,0.1); background: transparent; color: #888; font-family: sans-serif; transition: all 0.15s; }
+  .console-btn:hover { color: #ccc; border-color: rgba(255,255,255,0.2); }
+  .console-body { padding: 16px; min-height: 120px; }
+  .console-body pre { font-size: 12px; line-height: 1.8; color: #ccc; white-space: pre-wrap; word-break: break-all; }
+  .out-success { color: #4ec9b0; }
+  .out-error { color: #f48771; }
+  .out-info { color: #9cdcfe; }
+  .out-muted { color: #555; font-style: italic; }
+
+  /* Result badge */
+  .result-badge { display: inline-block; font-size: 11px; padding: 2px 9px; border-radius: 3px; margin-left: 8px; font-family: sans-serif; }
+  .result-badge.ok { background: var(--accent-light); color: var(--accent-text); }
+  .result-badge.fail { background: var(--danger-light); color: var(--danger); }
+
+  @media (max-width: 800px) {
+    .panel-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<aside>
+  <div class="logo">
+    <div class="logo-icon">VS</div>
+    <div>
+      <div class="logo-text">VisualSVN</div>
+      <div class="logo-sub">Server Manager</div>
+    </div>
+  </div>
+  <nav>
+    <div class="nav-section">Repositories</div>
+    <div class="nav-item active" onclick="show('repos', this)"><div class="nav-dot"></div> Manage Repos</div>
+    <div class="nav-section">Users &amp; Access</div>
+    <div class="nav-item" onclick="show('users', this)"><div class="nav-dot"></div> Manage Users</div>
+    <div class="nav-item" onclick="show('groups', this)"><div class="nav-dot"></div> Manage Groups</div>
+    <div class="nav-item" onclick="show('perms', this)"><div class="nav-dot"></div> Permissions</div>
+    <div class="nav-section">Utilities</div>
+    <div class="nav-item" onclick="show('onboard', this)"><div class="nav-dot"></div> Bulk Onboarding</div>
+  </nav>
+</aside>
+
+<main>
+  <div class="topbar">
+    <h1 id="page-title">Repository Management</h1>
+    <div class="topbar-right">
+      <div class="api-status">
+        <span class="status-dot" id="api-dot"></span>
+        <span id="api-status-text">Checking API…</span>
+      </div>
+      <div class="server-badge">svn.semikron.danfoss.net</div>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- REPOS -->
+    <div class="panel active" id="panel-repos">
+      <div class="panel-grid">
+        <div class="card">
+          <div class="card-title"><span class="badge badge-create">CREATE</span> New Repository</div>
+          <div class="field"><label>Repository Name</label><input id="r-name" type="text" placeholder="e.g. project-alpha"></div>
+          <div class="field"><label>Default Structure</label>
+            <div class="checkbox-group"><label><input type="checkbox" id="r-struct" checked> trunk / branches / tags</label></div>
+          </div>
+          <div style="margin-top:16px;">
+            <button class="btn btn-primary" id="btn-repo-create" onclick="exec('repo-create')">
+              <span class="spinner"></span><span class="btn-label">Execute on Server</span>
+            </button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="badge badge-delete">REMOVE</span> Delete Repository</div>
+          <div class="field"><label>Repository Name</label><input id="r-del-name" type="text" placeholder="e.g. old-project"></div>
+          <div class="field"><label>Confirm</label>
+            <div class="checkbox-group"><label><input type="checkbox" id="r-del-confirm"> I understand this is permanent</label></div>
+          </div>
+          <div style="margin-top:28px;">
+            <button class="btn btn-danger" id="btn-repo-delete" onclick="exec('repo-delete')">
+              <span class="spinner"></span><span class="btn-label">Execute on Server</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-title"><span class="badge badge-manage">LIST</span> List All Repositories</div>
+        <button class="btn btn-secondary" id="btn-repo-list" onclick="exec('repo-list')">
+          <span class="spinner"></span><span class="btn-label">Fetch from Server</span>
+        </button>
+      </div>
+      <div class="console-wrap">
+        <div class="console-header">
+          <div class="console-title"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>&nbsp; Server output</div>
+          <div class="console-actions"><button class="console-btn" onclick="clearOut('repos')">Clear</button></div>
+        </div>
+        <div class="console-body"><pre id="out-repos"><span class="out-muted"># Output from the SVN server will appear here</span></pre></div>
+      </div>
+    </div>
+
+    <!-- USERS -->
+    <div class="panel" id="panel-users">
+      <div class="panel-grid">
+        <div class="card">
+          <div class="card-title"><span class="badge badge-create">CREATE</span> New User</div>
+          <div class="field">
+            <label>Authentication Type</label>
+            <div class="auth-toggle" id="u-auth-toggle">
+              <button class="auth-btn active" data-val="Svn"     onclick="setAuth('create','Svn',this)">SVN Local</button>
+              <button class="auth-btn"        data-val="Windows" onclick="setAuth('create','Windows',this)">Windows / AD</button>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Username</label><input id="u-name" type="text" placeholder="john.doe"></div>
+            <div class="field" id="u-pass-wrap"><label>Password</label><input id="u-pass" type="password" placeholder="••••••••"></div>
+          </div>
+          <div id="u-windows-hint" style="display:none;font-size:12px;color:var(--muted);font-family:sans-serif;margin-bottom:12px;">
+            Enter the AD username (e.g. DOMAIN\john.doe). No password needed — Windows handles authentication.
+          </div>
+          <div style="margin-top:16px;">
+            <button class="btn btn-primary" id="btn-user-create" onclick="exec('user-create')">
+              <span class="spinner"></span><span class="btn-label">Execute on Server</span>
+            </button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="badge badge-delete">REMOVE</span> Delete User</div>
+          <div class="field">
+            <label>Authentication Type</label>
+            <div class="auth-toggle" id="u-del-auth-toggle">
+              <button class="auth-btn active" data-val="Svn"     onclick="setAuth('delete','Svn',this)">SVN Local</button>
+              <button class="auth-btn"        data-val="Windows" onclick="setAuth('delete','Windows',this)">Windows / AD</button>
+            </div>
+          </div>
+          <div class="field"><label>Username</label><input id="u-del-name" type="text" placeholder="john.doe"></div>
+          <div class="field"><label>Confirm</label>
+            <div class="checkbox-group"><label><input type="checkbox" id="u-del-confirm"> Confirm deletion</label></div>
+          </div>
+          <div style="margin-top:28px;">
+            <button class="btn btn-danger" id="btn-user-delete" onclick="exec('user-delete')">
+              <span class="spinner"></span><span class="btn-label">Execute on Server</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-title"><span class="badge badge-manage">LIST</span> All Users</div>
+        <button class="btn btn-secondary" id="btn-user-list" onclick="exec('user-list')">
+          <span class="spinner"></span><span class="btn-label">Fetch from Server</span>
+        </button>
+      </div>
+      <div class="console-wrap">
+        <div class="console-header">
+          <div class="console-title"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>&nbsp; Server output</div>
+          <div class="console-actions"><button class="console-btn" onclick="clearOut('users')">Clear</button></div>
+        </div>
+        <div class="console-body"><pre id="out-users"><span class="out-muted"># Output from the SVN server will appear here</span></pre></div>
+      </div>
+    </div>
+
+    <!-- GROUPS -->
+    <div class="panel" id="panel-groups">
+      <div class="panel-grid">
+        <div class="card">
+          <div class="card-title"><span class="badge badge-create">CREATE</span> New Group</div>
+          <div class="field"><label>Group Name</label><input id="g-name" type="text" placeholder="e.g. developers"></div>
+          <div style="margin-top:16px;">
+            <button class="btn btn-primary" id="btn-group-create" onclick="exec('group-create')">
+              <span class="spinner"></span><span class="btn-label">Execute on Server</span>
+            </button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="badge badge-manage">MEMBER</span> Add User to Group</div>
+          <div class="field"><label>Group Name</label><input id="gm-group" type="text" placeholder="developers"></div>
+          <div class="field"><label>Username</label><input id="gm-user" type="text" placeholder="john.doe"></div>
+          <div style="margin-top:16px;">
+            <button class="btn btn-primary" id="btn-group-addmember" onclick="exec('group-addmember')">
+              <span class="spinner"></span><span class="btn-label">Execute on Server</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-title"><span class="badge badge-manage">LIST</span> All Groups</div>
+        <button class="btn btn-secondary" id="btn-group-list" onclick="exec('group-list')">
+          <span class="spinner"></span><span class="btn-label">Fetch from Server</span>
+        </button>
+      </div>
+      <div class="console-wrap">
+        <div class="console-header">
+          <div class="console-title"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>&nbsp; Server output</div>
+          <div class="console-actions"><button class="console-btn" onclick="clearOut('groups')">Clear</button></div>
+        </div>
+        <div class="console-body"><pre id="out-groups"><span class="out-muted"># Output from the SVN server will appear here</span></pre></div>
+      </div>
+    </div>
+
+    <!-- PERMISSIONS -->
+    <div class="panel" id="panel-perms">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-title"><span class="badge badge-manage">ACCESS</span> Set Access Rule</div>
+        <div class="field-row">
+          <div class="field"><label>Repository</label><input id="p-repo" type="text" placeholder="project-alpha"></div>
+          <div class="field"><label>Principal (user or group)</label><input id="p-principal" type="text" placeholder="developers"></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Access Level</label>
+            <select id="p-access">
+              <option value="ReadWrite">Read / Write</option>
+              <option value="ReadOnly">Read only</option>
+              <option value="NoAccess">No Access</option>
+            </select>
+          </div>
+          <div class="field"><label>Path (optional)</label><input id="p-path" type="text" placeholder="/trunk"></div>
+        </div>
+        <div style="margin-top:16px;">
+          <button class="btn btn-primary" id="btn-perm-set" onclick="exec('perm-set')">
+            <span class="spinner"></span><span class="btn-label">Execute on Server</span>
+          </button>
+        </div>
+      </div>
+      <div class="console-wrap">
+        <div class="console-header">
+          <div class="console-title"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>&nbsp; Server output</div>
+          <div class="console-actions"><button class="console-btn" onclick="clearOut('perms')">Clear</button></div>
+        </div>
+        <div class="console-body"><pre id="out-perms"><span class="out-muted"># Output from the SVN server will appear here</span></pre></div>
+      </div>
+    </div>
+
+    <!-- ONBOARDING -->
+    <div class="panel" id="panel-onboard">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-title"><span class="badge badge-create">BULK</span> Full Project Onboarding</div>
+        <div class="field-row">
+          <div class="field"><label>Repository Name</label><input id="ob-repo" type="text" placeholder="new-project"></div>
+          <div class="field"><label>Group Name</label><input id="ob-group" type="text" placeholder="project-team"></div>
+        </div>
+        <div class="field"><label>Usernames (comma-separated)</label><input id="ob-users" type="text" placeholder="alice, bob, carol"></div>
+        <div class="field"><label>Default Password</label><input id="ob-pass" type="password" placeholder="Initial password for all users"></div>
+        <div class="field"><label>Access Level</label>
+          <select id="ob-access">
+            <option value="ReadWrite">Read / Write</option>
+            <option value="ReadOnly">Read only</option>
+          </select>
+        </div>
+        <div style="margin-top:16px;">
+          <button class="btn btn-primary" id="btn-onboard" onclick="exec('onboard')">
+            <span class="spinner"></span><span class="btn-label">Execute on Server</span>
+          </button>
+        </div>
+      </div>
+      <div class="console-wrap">
+        <div class="console-header">
+          <div class="console-title"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>&nbsp; Server output</div>
+          <div class="console-actions"><button class="console-btn" onclick="clearOut('onboard')">Clear</button></div>
+        </div>
+        <div class="console-body"><pre id="out-onboard"><span class="out-muted"># Output from the SVN server will appear here</span></pre></div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+const API = `http://${window.location.hostname}:9876/api`;
+const authState = { create: 'Svn', delete: 'Svn' };
+
+function setAuth(mode, val, btn) {
+  authState[mode] = val;
+  const toggle = document.getElementById('u-' + (mode === 'create' ? '' : 'del-') + 'auth-toggle');
+  toggle.querySelectorAll('.auth-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (mode === 'create') {
+    const showPass = val === 'Svn';
+    document.getElementById('u-pass-wrap').style.display    = showPass ? '' : 'none';
+    document.getElementById('u-windows-hint').style.display = showPass ? 'none' : 'block';
+    document.getElementById('u-name').placeholder = showPass ? 'john.doe' : 'DOMAIN\\john.doe';
+  }
+}
+
+// Panel map: action prefix → output element id
+const ACTION_PANEL = {
+  'repo-create':'repos','repo-delete':'repos','repo-list':'repos',
+  'user-create':'users','user-delete':'users','user-list':'users',
+  'group-create':'groups','group-addmember':'groups','group-list':'groups',
+  'perm-set':'perms',
+  'onboard':'onboard'
+};
+
+// ---- Navigation ----
+const titles = {repos:'Repository Management',users:'User Management',groups:'Group Management',perms:'Permissions',onboard:'Bulk Onboarding'};
+function show(id, el) {
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+  document.getElementById('page-title').textContent = titles[id];
+  if (el) el.classList.add('active');
+}
+
+// ---- API health check ----
+async function checkHealth() {
+  const dot = document.getElementById('api-dot');
+  const txt = document.getElementById('api-status-text');
+  try {
+    const r = await fetch(API+'/health', {signal: AbortSignal.timeout(4000)});
+    if (r.ok) { dot.className='status-dot online'; txt.textContent='API online'; }
+    else throw new Error();
+  } catch {
+    dot.className='status-dot error'; txt.textContent='API offline';
+  }
+}
+checkHealth();
+setInterval(checkHealth, 15000);
+
+// ---- Spinner helpers ----
+function setLoading(btnId, on) {
+  const btn = document.getElementById('btn-'+btnId);
+  if (!btn) return;
+  btn.disabled = on;
+  on ? btn.classList.add('spinning') : btn.classList.remove('spinning');
+}
+
+// ---- Output helpers ----
+function setOut(panel, html) {
+  document.getElementById('out-'+panel).innerHTML = html;
+}
+function clearOut(panel) {
+  setOut(panel, '<span class="out-muted"># Cleared</span>');
+}
+function renderResult(res) {
+  const ts = new Date().toLocaleTimeString();
+  let html = `<span class="out-info"># ${ts}</span>\n`;
+  if (res.success) {
+    html += `<span class="out-success">${esc(res.stdout || 'Done.')}</span>`;
+  } else {
+    html += `<span class="out-error">${esc(res.stderr || 'Unknown error.')}</span>`;
+    if (res.stdout) html += `\n${esc(res.stdout)}`;
+  }
+  return html;
+}
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ---- Main executor ----
+async function exec(action) {
+  const panel = ACTION_PANEL[action];
+  setLoading(action, true);
+  setOut(panel, `<span class="out-info"># Sending to server…</span>`);
+
+  let url, body;
+
+  try {
+    switch(action) {
+
+      case 'repo-create':
+        url = API+'/repo/create';
+        body = { name: v('r-name'), defaultStructure: document.getElementById('r-struct').checked };
+        break;
+
+      case 'repo-delete':
+        if (!document.getElementById('r-del-confirm').checked) { alert('Please confirm deletion.'); return; }
+        url = API+'/repo/delete';
+        body = { name: v('r-del-name') };
+        break;
+
+      case 'repo-list':
+        url = API+'/repo/list'; body = {};
+        break;
+
+      case 'user-create':
+        url = API+'/user/create';
+        body = { name: v('u-name'), authType: authState.create, password: document.getElementById('u-pass').value };
+        break;
+
+      case 'user-delete':
+        if (!document.getElementById('u-del-confirm').checked) { alert('Please confirm deletion.'); return; }
+        url = API+'/user/delete';
+        body = { name: v('u-del-name'), authType: authState.delete };
+        break;
+
+      case 'user-list':
+        url = API+'/user/list'; body = {};
+        break;
+
+      case 'group-create':
+        url = API+'/group/create'; body = { name: v('g-name') };
+        break;
+
+      case 'group-addmember':
+        url = API+'/group/add-member';
+        body = { group: v('gm-group'), user: v('gm-user') };
+        break;
+
+      case 'group-list':
+        url = API+'/group/list'; body = {};
+        break;
+
+      case 'perm-set':
+        url = API+'/perm/set';
+        body = { repo: v('p-repo'), principal: v('p-principal'), access: v('p-access'), path: v('p-path') };
+        break;
+
+      case 'onboard':
+        url = API+'/onboard';
+        body = {
+          repo: v('ob-repo'), group: v('ob-group'),
+          users: v('ob-users').split(',').map(u=>u.trim()).filter(Boolean),
+          password: document.getElementById('ob-pass').value,
+          access: v('ob-access')
+        };
+        break;
+    }
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    setOut(panel, renderResult(data));
+
+  } catch (err) {
+    setOut(panel, `<span class="out-error"># Network error: ${esc(err.message)}\n# Is the API running? Check /api/health</span>`);
+  } finally {
+    setLoading(action, false);
+  }
+}
+
+function v(id) {
+  const el = document.getElementById(id);
+  return el ? el.value.trim() : '';
+}
+</script>
+</body>
+</html>

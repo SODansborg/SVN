@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-16"?>
+<!--
+  VisualSVN API — Windows Task Scheduler definition
+  Import via:  schtasks /Create /XML "D:\svn-api\VisualSVN-API.xml" /TN "VisualSVN-API"
+  Or double-click the file to import through Task Scheduler GUI.
+-->
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+
+  <RegistrationInfo>
+    <Description>Starts the VisualSVN PowerShell HTTP API listener at system startup. Required for the SVN management dashboard.</Description>
+    <Author>SVN Administrator</Author>
+  </RegistrationInfo>
+
+  <Triggers>
+    <!-- Start when the machine boots, with a 10-second delay to let services settle -->
+    <BootTrigger>
+      <Enabled>true</Enabled>
+      <Delay>PT10S</Delay>
+    </BootTrigger>
+  </Triggers>
+
+  <Principals>
+    <Principal id="Author">
+      <!-- SYSTEM account has the rights needed to run VisualSVNServerModule -->
+      <UserId>S-1-5-18</UserId>
+      <RunLevel>HighestAvailable</RunLevel>
+    </Principal>
+  </Principals>
+
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>   <!-- Run indefinitely -->
+    <Priority>7</Priority>
+    <RestartOnFailure>
+      <Interval>PT1M</Interval>   <!-- Restart after 1 minute if it crashes -->
+      <Count>5</Count>
+    </RestartOnFailure>
+  </Settings>
+
+  <Actions Context="Author">
+    <Exec>
+      <Command>C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe</Command>
+      <Arguments>-NonInteractive -NoProfile -ExecutionPolicy Bypass -File "D:\svn-api\api.ps1"</Arguments>
+      <WorkingDirectory>D:\svn-api</WorkingDirectory>
+    </Exec>
+  </Actions>
+
+</Task>
