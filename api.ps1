@@ -3,7 +3,7 @@
 #  No Python, no Node, no extra installs required.
 #
 #  Listens on http://+:5000  (all interfaces, port 5000)
-#  Access from office PC: http://svn.semikron.danfoss.net:5000
+#  Access from office PC: http://svn.spicesofdansborg.net:5000
 #
 #  Run as Administrator:
 #    powershell -ExecutionPolicy Bypass -File D:\svn-api\api.ps1
